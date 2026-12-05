@@ -1,7 +1,7 @@
 [general]
-name=GroundSurf Geothermal
+name=GroundSurf Thermal
 description=Open the GroundSurf website to discover GroundSurf Thermal, a separate closed-loop geothermal screening application.
-version=0.3.0
+version=0.3.1
 qgisMinimumVersion=3.34
 qgisMaximumVersion=3.99
 author=GroundSurf

@@ -9,7 +9,7 @@ except ImportError:
     from qgis.PyQt.QtWidgets import QAction
 from qgis.PyQt.QtWidgets import QMessageBox
 
-NAME = 'GroundSurf Geothermal'
+NAME = 'GroundSurf Thermal'
 URL = 'https://groundsurf.net/start/#thermal'
 
 class GeothermalPlugin:

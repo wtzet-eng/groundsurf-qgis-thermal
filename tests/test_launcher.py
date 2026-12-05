@@ -37,3 +37,17 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(iface.toolbar,[])
     def test_url(self):
         self.assertEqual(plugin.URL,'https://groundsurf.net/start/#thermal')
+
+    def test_display_name(self):
+        from configparser import ConfigParser
+        from pathlib import Path
+        metadata = ConfigParser()
+        metadata.read(Path(plugin.__file__).with_name('metadata.txt'), encoding='utf-8')
+        self.assertEqual(metadata['general']['name'], 'GroundSurf Thermal')
+        self.assertEqual(metadata['general']['version'], '0.3.1')
+        self.assertEqual(plugin.NAME, metadata['general']['name'])
+        iface = Iface()
+        p = classFactory(iface)
+        p.initGui()
+        self.assertEqual(p.action.text(), 'GroundSurf Thermal')
+        p.unload()
