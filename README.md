@@ -1,54 +1,42 @@
-# GroundSurf Geothermal — 0.1.0 experimental
+# GroundSurf Geothermal
 
-GPL-3.0-or-later QGIS link to the separately distributed GroundSurf Thermal application. QGIS plugin folder/identifier: groundsurf_thermal_link. No Thermal source, numerical solver, proprietary dependencies or project data are bundled. This is a separate plugin from GroundSurf Studio Connector, which is not required.
+An independent open-source QGIS plugin for local scientific data exchange with GroundSurf Thermal. The Thermal application and numerical engine are distributed separately. This plugin does not contain thermal calculations, geological discovery, or private application source.
 
-## Use
+## Installation
 
-1. Install the plugin ZIP using QGIS > Plugins > Manage and Install Plugins > Install from ZIP. Tested on QGIS 3.34.4, Ubuntu. Other QGIS/platform versions and Qt6 require testing.
-2. Select exactly one valid point or single polygon in a vector layer with a known CRS.
-3. Open GroundSurf Geothermal and export a .gstsite file. Name the site and explicitly choose DE, PL or INT. INT is the international fallback, not a local regulatory assessment. The plugin exports only 2D geometry transformed to WGS84 (longitude/latitude), a new UUID, name and jurisdiction. No layer attributes, credentials, elevation, geological evidence or thermal properties are inferred.
-4. Open Thermal (use the separate 0.6.1 QGIS-site-link development build). Choose its trusted local index.html for browser-only functions or start launch-engine.sh in the Thermal folder and paste the printed loopback address in Open Thermal > Running local numerical engine. Import the .gstsite in Thermal, then review the existing inputs for the new site. A spatial link is not ground evidence.
-5. For a return layer, complete a long-term simulation with the local numerical engine and save the simulation result JSON. Import it in the QGIS plugin. A temporary point/polygon memory layer contains the UUID, simulated years, minimum/maximum/final month-end field-average mean fluid temperatures and screening status. Save the layer as GeoPackage or another permanent layer if needed.
+Download the plugin ZIP from the repository release, then in QGIS choose Plugins > Manage and Install Plugins > Install from ZIP. The initial experimental package is tested on QGIS 3.34.4 on Ubuntu. Qt6, Windows and other versions are not yet verified.
 
-The first version uses an explicit local file handoff, not automatic application injection or executable launch. No network upload, API token, external package installation or server required. Opening a trusted local file or explicitly entered loopback URL is delegated to the browser. The official online Thermal edition is not assumed to implement this contract yet.
+## Workflow
 
-## Public data exchange contract
+1. **Export selected site**: select one valid point or single polygon in a vector layer with a known CRS, name the site and explicitly choose DE, PL or INT. The local .gstsite JSON preserves its WGS84 geometry and a generated UUID.
+2. **Export geological data**: select existing borehole interval points in QGIS or review an existing GroundSurf interval CSV. Map the observation fields, review the source, vertical datum, projected metre CRS, depths and gaps, then save the local CSV. Geological data can come from Studio Connector or any other source; Connector is not required.
+3. **Open Thermal**: select the trusted local Thermal index.html, or start the separately installed compatible Thermal 0.6.1 QGIS-site-link local engine and enter its printed http://127.0.0.1:PORT/ address. Import the .gstsite and interval CSV in Thermal. Review site representativeness, ground properties and design inputs there.
+4. **Import Thermal result**: export a completed long-term simulation JSON from Thermal and import it into QGIS. The site-level screening summary is mapped as a temporary point or polygon layer. Save it as GeoPackage if persistence is needed.
 
-Site: JSON object with exactly schema, id, name, jurisdiction, crs, geometry.
-- schema: groundsurf.thermal.site.v1
-- id: canonical lower-case UUID generated for the investigation export
-- name: nonempty site name, maximum 200 characters, no control characters
-- jurisdiction: INT, DE or PL, explicitly selected
-- crs: EPSG:4326; coordinate order longitude then latitude
-- geometry: 2D GeoJSON Point or single Polygon with closed rings; up to 10,000 vertices and 32 rings. MultiPolygon, lines, unknown CRS and invalid QGIS geometry are rejected.
+No automatic data uploads, discovery requests, external packages or command execution. Opening the explicitly selected local file or loopback URL is delegated to the browser. The site and geological CSV are separate files: they are not automatically spatially matched. No thermal properties are inferred by the plugin.
 
-Thermal's existing FLS request contract optionally echoes the complete site object under spatialContext. Returned result schema: groundsurf.thermal.fls-result.v1. Its request must include the same name/jurisdiction and spatialContext; the plugin checks finite monthly values and summary consistency before constructing the layer. The returned site object is not authenticated, and the plugin does not independently recompute temperatures or check correspondence to a previously saved manifest. Review before importing. A field-average result mapped to site geometry does not describe the temperature at each spatial location, actual drilled boreholes, hydraulic performance or regulatory compliance.
+## Exchange contracts
 
-No private Thermal code is needed to read the public contract. Geological logs, arbitrary borefield layouts, TRT locations, uncertainty result layers, live exchange and data discovery are future stages.
+The site schema is groundsurf.thermal.site.v1 with exactly schema, id (canonical UUID), name, jurisdiction (INT/DE/PL), crs (EPSG:4326), geometry (2D GeoJSON Point or single Polygon, longitude/latitude). Up to 10,000 vertices and 32 rings. Unknown CRS, invalid QGIS geometry and unsupported types are rejected.
 
-## Development
+The borehole interval CSV contains the following fields:
 
-On Ubuntu with QGIS Python available:
+    borehole_id,x_m,y_m,collar_z_m,from_depth_m,to_depth_m,unit,source,crs,vertical_datum
+
+Each feature represents one observed interval. Coordinates use a known projected EPSG CRS in metres. Users must confirm depth/elevation units and the declared vertical datum. Up to 100 logs and 2,500 intervals. Overlapping intervals, missing sources, mixed coordinate frames and inconsistent collars are rejected. Gaps remain missing; observations are sorted deterministically by ID and starting depth. Do not execute spreadsheet formulas contained in untrusted imported text.
+
+The existing Thermal long-term result schema groundsurf.thermal.fls-result.v1 must echo the spatialContext in the request, with matching site name and jurisdiction. The plugin checks finite monthly values and summary consistency, not numerical correctness or source authenticity. Returned values are field-average month-end fluid temperatures; the mapped polygon is not a spatial temperature distribution or a regulatory or engineering approval.
+
+## Verification
+
+Run the tests on an existing QGIS installation:
+
     QT_QPA_PLATFORM=offscreen PYTHONPATH=. /usr/bin/python3 -m unittest discover -s tests -v
 
-Set GS_LINK_RESULT to the actual Thermal result JSON to exercise the return-layer test. The synthetic.gstsite fixture was generated by QGIS from a synthetic projected polygon. The example is not evidence about a real property. The separately tested Thermal browser-to-engine workflow returned the same site UUID and geometry.
+Set GS_LINK_RESULT to an actual compatible Thermal result file to exercise the full return-layer test. The supplied fixtures are synthetic, not actual geological observations. The compatible Thermal 0.6.1 development version was separately tested with QGIS-generated site and interval files, browser import, real local pygfunction execution and QGIS return-layer construction.
 
-No official repository upload or QGIS installation has been performed. The source is licensed under GPL-3.0-or-later; see LICENSE. The independent Thermal application and third-party engines retain their own licences.
+Arbitrary borefield coordinates, TRT spatial transfer and ensemble result mapping are future work. This experimental plugin is not a professional engineering design tool. No official QGIS repository submission has been performed.
 
-## 0.2.0 — Geological evidence
+## Licence
 
-The Ground evidence button provides four workflows:
-- Find official data portals: BGR and PGI-PIB national catalogues and EGDI European catalogue. These are links, not verified coverage or automatic map download. The user selects a region and opens the portal; no site coordinates are appended.
-- Find German BGR borehole locations: select one site point/polygon and choose padding in decimal degrees, not metres. The plugin explicitly asks permission before sending only the WGS84 search rectangle to the fixed BGR HTTPS endpoint. Search is performed in a QGIS task, at most 500 records, maximum 0.25 degrees per axis, no pagination, redirects or credentials. The German regional bounding box is a coarse gate, not a country boundary. A result at the limit is labelled incomplete. Returned headers are previewed by count before adding a memory layer to the current project. Source, original source, survey, attribution, terms, retrieval date, rectangle and incomplete/rejected-record metadata are preserved. No usable records or failed queries do not imply absence of boreholes or hazards. Missing depths remain null. These are header records, not lithological profiles or groundwater observations. See https://services.bgr.de/arcgis/rest/services/geologie/gbl/MapServer/2 and https://www.bgr.bund.de/AGB_en.
-- Export selected borehole intervals: use a point vector layer with one feature per observed interval, select the desired records, and map the ID, collar elevation, from/to depths, geological unit, original source and vertical datum fields. XY comes from the point geometry; the horizontal CRS must be a known projected EPSG CRS in metres. The user is responsible for confirming metre units and the declared vertical datum. No elevation or missing depth is invented. Up to 100 logs and 2500 intervals.
-- Review existing interval CSV: use the same public ten-column borehole-interval format as GroundSurf Studio Connector and Thermal. A review window shows the data, count, maximum depth, CRS, datum and gaps before saving a separate local CSV. Inconsistent collars, overlaps, mixed frames, missing source and invalid depth are rejected. Gaps remain missing and the export is sorted deterministically by borehole ID and starting depth. No thermal properties inferred.
-
-Import the exported CSV in Thermal's existing geological profile section. Select and review a representative log and assign thermal properties there. The site manifest remains a separate file; the user must review whether the borehole is representative of the site. No site-to-log spatial binding or automatic calibration is implied. The example fixture is synthetic. CSV is intended for scientific application import; treat untrusted text as data rather than executing spreadsheet formulas.
-
-Verified on QGIS 3.34.4: 15 automated tests (including existing site/result return, selection, projected CRS, interval validation, deterministic CSV roundtrip, BGR bounds/header parsing and QGIS header layer construction). The live read-only BGR test used a public Berlin rectangle (13.39,52.49,13.41,52.51) and returned 500 usable headers, zero rejected, with the cap reached. A QGIS-generated synthetic 150 m three-interval log was imported by the unchanged Thermal 0.6.1 browser and its existing property calculator returned k=2.32 W/(m K), C=2.313333 MJ/(m3 K) for explicitly synthetic supplied layer properties. Original EPSG:25833 and NHN were preserved. A temporary Chrome cleanup race occurred after a successful assertion sequence, then a rerun completed with exit code zero. This is transfer verification, not field or engineering validation.
-
-No live acquisition of stratigraphic intervals, groundwater levels, geology map layers, arbitrary layouts or TRT records in this release. Qt6, Windows and official QGIS repository submission are not verified. No changes to private Thermal or Studio Connector. The plugin is GPL-3.0-or-later and prepared for local installation, not yet published.
-
-## 0.2.1 — Transfer-only scope
-
-GroundSurf Studio Connector owns data discovery and acquisition. This plugin connects existing QGIS observations to the private Thermal application. The 0.2.0 BGR query, portal catalogue and associated tests have been removed from the current package (the previous version remains in Git history). There is no external geological discovery or HTTP client in this plugin. The four functions are export selected site, export geological data, open local Thermal, and import Thermal result. All existing local evidence validation, deterministic interval CSV export and spatial return functionality are retained. The standalone plugin does not depend on Studio Connector being installed.
+GPL-3.0-or-later; see LICENSE. GroundSurf Thermal and any third-party scientific engines retain their own licences. GroundSurf Studio Connector is a separate project.
