@@ -3,7 +3,7 @@ import json
 import uuid
 from pathlib import Path
 from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature,
-                       QgsField, QgsGeometry, QgsPointXY, QgsProject, QgsSettings, QgsVectorLayer, QgsApplication, QgsTask)
+                       QgsField, QgsGeometry, QgsPointXY, QgsProject, QgsSettings, QgsVectorLayer)
 from qgis.PyQt.QtCore import QUrl, QVariant
 from qgis.PyQt.QtGui import QDesktopServices, QIcon
 try:
@@ -13,7 +13,7 @@ except ImportError:
 from qgis.PyQt.QtWidgets import (QDialog, QFileDialog, QInputDialog, QLabel, QComboBox, QFormLayout, QDialogButtonBox, QPlainTextEdit,
                                  QMessageBox, QPushButton, QVBoxLayout)
 from .contract import SCHEMA, site, read, result
-from . import evidence, bgr
+from . import evidence
 
 NAME = 'GroundSurf Geothermal'
 
@@ -60,39 +60,17 @@ def result_layer(value):
     layer.updateExtents()
     return layer
 
-def bgr_header_layer(value):
-    rows = value['records']
-    if not rows:
-        raise ValueError('No usable headers')
-    layer = QgsVectorLayer('Point?crs=EPSG:4326', 'BGR borehole locations (headers only)', 'memory')
-    provider = layer.dataProvider()
-    provider.addAttributes([QgsField('borehole_id', QVariant.String), QgsField('length_m', QVariant.Double), QgsField('survey', QVariant.String), QgsField('orig_src', QVariant.String), QgsField('source', QVariant.String), QgsField('credit', QVariant.String), QgsField('terms', QVariant.String), QgsField('retrieved', QVariant.String)])
-    layer.updateFields(); features = []
-    for row in rows:
-        f = QgsFeature(layer.fields()); f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*row['xy'])))
-        f.setAttributes([row['id'], row['length_m'], row['survey'], row['original_source'], value['source'], value['attribution'], value['terms'], value['retrieved_utc']]); features.append(f)
-    if not provider.addFeatures(features)[0]:
-        raise ValueError('Could not construct BGR header layer.')
-    layer.updateExtents()
-    layer.setCustomProperty('groundsurf/discovery', json.dumps({k:v for k,v in value.items() if k!='records'}))
-    return layer
-
 class GeothermalPlugin:
     def __init__(self, iface):
         self.iface = iface
         self.action = None
         self.dialog = None
-        self.task = None
-        self.active = True
     def initGui(self):
         self.action = QAction(QIcon(str(Path(__file__).with_name('icon.svg'))), NAME, self.iface.mainWindow())
         self.action.triggered.connect(self.show)
         self.iface.addPluginToMenu(NAME, self.action)
         self.iface.addToolBarIcon(self.action)
     def unload(self):
-        self.active = False
-        if self.task:
-            self.task.cancel()
         if self.dialog:
             self.dialog.close()
         if self.action:
@@ -106,10 +84,10 @@ class GeothermalPlugin:
         self.dialog = QDialog(self.iface.mainWindow())
         self.dialog.setWindowTitle(NAME)
         layout = QVBoxLayout(self.dialog)
-        note = QLabel('Closed-loop geothermal • local data\nSelect one point or polygon in QGIS. Export the site, then import it in Thermal. Results describe the site, not individual borehole locations.')
+        note = QLabel('Closed-loop geothermal • local data\nSelect a site and existing geological observations in QGIS. Use Studio Connector separately to discover data. Export the site and observations, then import them in Thermal. Results describe the site, not individual borehole locations.')
         note.setWordWrap(True)
         layout.addWidget(note)
-        for label, fn in [('1. Export selected site', self.export_site), ('2. Ground evidence', self.ground_evidence), ('3. Open Thermal', self.open_thermal), ('4. Import Thermal result', self.import_result)]:
+        for label, fn in [('1. Export selected site', self.export_site), ('2. Export geological data', self.ground_evidence), ('3. Open Thermal', self.open_thermal), ('4. Import Thermal result', self.import_result)]:
             b = QPushButton(label)
             b.clicked.connect(fn)
             layout.addWidget(b)
@@ -138,24 +116,11 @@ class GeothermalPlugin:
         except (ValueError, OSError, TypeError, KeyError, RuntimeError, OverflowError) as exc:
             self.warn(exc)
     def ground_evidence(self):
-        choice, ok = QInputDialog.getItem(self.dialog, NAME, 'Ground evidence',
-            ['Find official data portals', 'Find German BGR borehole locations', 'Export selected borehole intervals', 'Review existing interval CSV (including Studio Connector)'], 0, False)
+        choice, ok = QInputDialog.getItem(self.dialog, NAME, 'Export geological data',
+            ['Export selected borehole intervals', 'Review existing interval CSV (including Studio Connector)'], 0, False)
         if not ok:
             return
         try:
-            if choice == 'Find official data portals':
-                jurisdiction, ok = QInputDialog.getItem(self.dialog, NAME, 'Select region (portal catalogue only)', ['DE', 'PL', 'INT'], 0, False)
-                if not ok:
-                    return
-                portals = evidence.PORTALS[jurisdiction]
-                names = [name+' — '+role for name, url, role in portals]
-                selected, ok = QInputDialog.getItem(self.dialog, NAME, 'Open official portal in browser. No coordinates sent by plugin.', names, 0, False)
-                if ok:
-                    QDesktopServices.openUrl(QUrl(portals[names.index(selected)][1]))
-                return
-            if choice == 'Find German BGR borehole locations':
-                self.find_bgr()
-                return
             if choice == 'Export selected borehole intervals':
                 layer = self.iface.activeLayer()
                 if not isinstance(layer, QgsVectorLayer):
@@ -202,47 +167,6 @@ class GeothermalPlugin:
             QMessageBox.information(self.dialog, NAME, 'Import this CSV into Thermal’s geological profile section. Select and review a representative log and assign thermal properties there. The site link is a separate file.')
         except (ValueError, OSError, TypeError, KeyError, RuntimeError, OverflowError) as exc:
             self.warn(exc)
-    def find_bgr(self):
-        if self.task:
-            self.warn('A borehole search is already running.')
-            return
-        spatial = selected_site(self.iface.activeLayer(), 'Search area', 'DE', QgsProject.instance())
-        pad, ok = QInputDialog.getDouble(self.dialog, NAME, 'Search padding (degrees, not metres)', .01, .001, .1, 3)
-        if not ok:
-            return
-        bounds = bgr.bounds_for(spatial, pad)
-        message = 'Send only this WGS84 search rectangle to the official BGR service? ' + str(bounds) + chr(10) + bgr.CREDIT + chr(10) + bgr.TERMS
-        if QMessageBox.question(self.dialog, NAME, message) != QMessageBox.StandardButton.Yes:
-            return
-        def work(task):
-            if task.isCanceled():
-                return None
-            value = bgr.query(bounds)
-            return None if task.isCanceled() else value
-        def done(exc, value=None):
-            self.task = None
-            if not self.active:
-                return
-            if exc:
-                self.warn('BGR query failed. Coverage unknown. ' + str(exc))
-                return
-            if value is None:
-                return
-            rows = value['records']
-            warning = (' Record limit reached; results incomplete.' if value['limited'] else '') + f" Rejected records: {value['invalid']}."
-            if not rows:
-                QMessageBox.information(self.dialog, NAME, 'No usable records returned; geology and coverage remain unknown.' + warning)
-                return
-            if QMessageBox.question(self.dialog, NAME, f"Add {len(rows)} BGR borehole headers to the current QGIS project? No lithological intervals or groundwater levels are inferred." + warning) != QMessageBox.StandardButton.Yes:
-                return
-            try:
-                layer = bgr_header_layer(value)
-            except (ValueError, RuntimeError, TypeError) as err:
-                self.warn(err)
-                return
-            QgsProject.instance().addMapLayer(layer)
-        self.task = QgsTask.fromFunction('GroundSurf: BGR borehole search', work, on_finished=done)
-        QgsApplication.taskManager().addTask(self.task)
     def open_thermal(self):
         settings = QgsSettings()
         choice, ok = QInputDialog.getItem(self.dialog, NAME, 'Open Thermal', ['Local browser edition', 'Running local numerical engine'], 0, False)

@@ -13,15 +13,6 @@ HEADER = ('borehole_id', 'x_m', 'y_m', 'collar_z_m', 'from_depth_m',
 FIELDS = ('borehole_id', 'collar_z_m', 'from_depth_m', 'to_depth_m', 'unit', 'source', 'vertical_datum')
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 2500
-# Portal references follow the existing Connector discovery catalogue; no site queries.
-PORTALS = {
-    'DE': [('BGR Borehole Map', 'https://boreholemap.bgr.de/', 'Borehole records'),
-           ('BGR Geoportal', 'https://geoportal.bgr.de/', 'Geology and hydrogeology')],
-    'PL': [('PGI-PIB boreholes', 'https://otworywiertnicze.pgi.gov.pl/', 'Borehole records'),
-           ('PGI-PIB Geoportal', 'https://geologia.pgi.gov.pl/', 'Geology and hydrogeology')],
-    'INT': [('EGDI', 'https://www.europe-geology.eu/', 'European geological data catalogue')]
-}
-
 def label(v, limit):
     if not isinstance(v, str) or not v.strip() or len(v.strip()) > limit or any(ord(c) < 32 for c in v):
         raise ValueError('Missing or invalid evidence text')

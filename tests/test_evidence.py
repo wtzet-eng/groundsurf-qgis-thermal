@@ -44,18 +44,3 @@ class EvidenceTests(unittest.TestCase):
         rows=evidence.from_layer(layer())
         self.assertIn('Synthetic teaching fixture',evidence.encode(rows))
         self.assertEqual(evidence.read_csv(Path(__file__).with_name('synthetic-intervals.csv')),rows)
-
-    def test_bgr_header_layer(self):
-        from groundsurf_thermal_link import bgr
-        from groundsurf_thermal_link.plugin import bgr_header_layer
-        b=(13.39,52.49,13.41,52.51)
-        r=bgr.parse({'type':'FeatureCollection','features':[
-            {'geometry':{'type':'Point','coordinates':[13.4,52.5]},'properties':{'gml_ID':'synthetic-header','totalLength':42}},
-            {'geometry':{'type':'Point','coordinates':[13.405,52.505]},'properties':{'gml_ID':'unknown-depth'}}
-        ]},b)
-        l=bgr_header_layer(r)
-        self.assertEqual(l.featureCount(),2)
-        self.assertEqual(l.crs().authid(),'EPSG:4326')
-        self.assertNotIn('from_depth_m',l.fields().names())
-        self.assertIn(bgr.CREDIT,l.customProperty('groundsurf/discovery'))
-        self.assertEqual(next(f for f in l.getFeatures() if f['borehole_id']=='synthetic-header')['length_m'],42)

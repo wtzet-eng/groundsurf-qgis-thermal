@@ -1,12 +1,12 @@
 [general]
 name=GroundSurf Geothermal
 description=Local geological evidence and site exchange between QGIS and GroundSurf Thermal for closed-loop geothermal investigations.
-version=0.2.0
+version=0.2.1
 qgisMinimumVersion=3.34
 qgisMaximumVersion=3.99
 author=GroundSurf
 email=tzuk.ls@outlook.com
-about=Export a site and reviewed borehole intervals, discover German BGR borehole headers, open a separately installed GroundSurf Thermal application, and map reviewed site-level screening results. No thermal algorithms, automatic data uploads or regulatory approval. Thermal is a separate application and is not included.
+about=Export a site and reviewed borehole intervals, open a separately installed GroundSurf Thermal application, and map reviewed site-level screening results. No discovery, thermal algorithms, automatic data uploads or regulatory approval. Acquire evidence independently or via GroundSurf Studio Connector. Thermal is a separate application and is not included.
 category=Plugins
 tags=geothermal,groundsurf,heat pump,geology
 experimental=True
