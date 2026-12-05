@@ -1,0 +1,4 @@
+borehole_id,x_m,y_m,collar_z_m,from_depth_m,to_depth_m,unit,source,crs,vertical_datum
+SYN-1,300000.0,5900000.0,45.0,0.0,20.0,sand,Synthetic teaching fixture; not field evidence,EPSG:25833,NHN
+SYN-1,300000.0,5900000.0,45.0,20.0,60.0,clay,Synthetic teaching fixture; not field evidence,EPSG:25833,NHN
+SYN-1,300000.0,5900000.0,45.0,60.0,150.0,sandstone,Synthetic teaching fixture; not field evidence,EPSG:25833,NHN
