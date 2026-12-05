@@ -1,0 +1,14 @@
+[general]
+name=GroundSurf Geothermal
+description=Local site exchange between QGIS and GroundSurf Thermal for closed-loop geothermal investigations.
+version=0.1.0
+qgisMinimumVersion=3.34
+qgisMaximumVersion=3.99
+author=GroundSurf
+email=tzuk.ls@outlook.com
+about=Export one selected site, open a separately installed GroundSurf Thermal application, and map reviewed site-level screening results. No thermal algorithms, automatic data uploads or regulatory approval. Thermal is a separate application and is not included.
+category=Plugins
+tags=geothermal,groundsurf,heat pump,geology
+experimental=True
+deprecated=False
+icon=icon.svg
